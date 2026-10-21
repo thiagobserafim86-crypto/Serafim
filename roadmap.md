@@ -1,0 +1,29 @@
+- [x] Restringir exclusão de rotas à aba Pendências, com motivo obrigatório para o acesso master.
+- [x] Conservar rotas excluídas para exibir motivos no dashboard sem entrar nos indicadores de prazo.
+- [x] Mostrar no calendário o percurso linear até a base final, com etapas pendentes amarelas e realizadas azuis.
+- [x] Distribuir cada base no calendário pela própria data, juntando apenas etapas da mesma rota no mesmo dia.
+- [x] Sinalizar no calendário etapas sem data de realização apenas em datas passadas ou na data atual.
+- [x] Refinar visualmente o calendário de bases com identificação das rotas, linhas compactas e leitura facilitada em telas estreitas.
+- [x] Manter cada rota em uma faixa horizontal fixa durante toda a semana, conectando as etapas até a base final.
+- [x] Permitir captura privada do e-mail na exclusão e consulta posterior no dashboard.
+- [x] Aplicar o modelo de calendário em faixas estruturadas, com filtros laterais e linhas fixas por rota.
+- [x] Incluir no filtro do calendário bases finais que apareçam no meio do percurso.
+- [x] Padronizar a fonte do Calendário com a mesma tipografia da aba Pendências.
+- [x] Permitir editar a finalização pelo Calendário conforme as permissões da equipe e remover a edição do Controle de veículos.
+- [x] Restringir a correção de datas realizadas atrasadas ao acesso master, mantendo o primeiro lançamento pela equipe.
+- [x] Destacar em vermelho somente a etapa atrasada no Calendário.
+- [x] Separar pendências por tipo com filtro.
+- [x] Incluir valor de contratação no cadastro e edição da rota.
+- [x] Criar três quadros com índice de pontualidade e filtros mensais/semanais compartilhados.
+- [x] Transformar filtros em botões e limitar opções de base às bases finais.
+- [x] Resumir as exclusões no dashboard pela quantidade e revelar informações e motivos ao clicar em Visualizar as exclusões.
+- [x] Permitir seleção múltipla de meses e semanas no filtro compartilhado de Status por etapa.
+- [x] Aplicar o filtro de períodos a todo o dashboard, com controles no topo e seleção múltipla compartilhada.
+- [x] Corrigir perda de foco na edição e apresentar o valor de contratação em reais no cadastro e edição.
+- [x] Deixar de contabilizar valor de contratação como pendência, mantendo o campo para preenchimento.
+- [x] Separar pendências em com atraso e futuras; futuras fora do total.
+- [x] Filtro de responsável por hub em todas as abas e performance por responsável no dashboard.
+- [x] Posicionar o filtro de responsável acima do Status por etapa no dashboard.
+- [x] Mostrar o nome do responsável apenas no quadro correspondente: Everaldo na Contratação, responsáveis de hub em Início e Fim da rota.
+- [x] Exibir no filtro de período apenas os meses/semanas que contêm dados do ano selecionado.
+- [x] Mostrar nos gráficos apenas os períodos que contêm dados (Status por etapa).
