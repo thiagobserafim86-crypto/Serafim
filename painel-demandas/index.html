@@ -3,7 +3,7 @@
 <title>Painel de Demandas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="/app.css?v=12">
+<link rel="stylesheet" href="/app.css?v=13">
 </head><body class="sem-sessao">
 <header class="brand"><div class="brand-in">
   <div class="brand-id">
@@ -18,7 +18,7 @@
   <div class="actions">
     <button class="btn bell" id="btn-alertas" type="button">Alertas de prazo <span class="count" id="alert-count">0</span></button>
     <button class="btn" id="btn-csv" type="button">Exportar CSV</button>
-    <button class="btn" id="btn-diaria" type="button">+ Tarefa diária</button>
+    <button class="btn" id="btn-diaria" type="button">+ Demanda recorrente</button>
     <button class="btn primary" id="btn-nova" type="button">+ Demanda solicitada</button>
     <span class="user-box"><span id="usuario"></span><button class="btn small" id="btn-senha" type="button">Senha</button><button class="btn small" id="btn-sair" type="button">Sair</button></span>
   </div>
@@ -38,7 +38,7 @@
     <div class="seg" id="visao-seg" role="group" aria-label="Tipo">
       <button type="button" data-v="todas" aria-pressed="true">Tudo <span class="num" data-c="todas"></span></button>
       <button type="button" data-v="Solicitada">Demandas solicitadas <span class="num" data-c="Solicitada"></span></button>
-      <button type="button" data-v="Diária">Tarefas diárias <span class="num" data-c="Diária"></span></button>
+      <button type="button" data-v="Diária">Demandas recorrentes <span class="num" data-c="Diária"></span></button>
     </div>
     <span class="muted" style="font-size:12px">números = em aberto</span>
   </div>
@@ -133,5 +133,5 @@
   </form>
 </div>
 
-<script src="/app.js?v=12"></script>
+<script src="/app.js?v=13"></script>
 </body></html>

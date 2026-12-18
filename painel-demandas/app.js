@@ -42,6 +42,15 @@ const addDays = (s,n) => { const t = new Date(parse(s)+n*86400000); return `${t.
 const br = s => s ? `${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(2,4)}` : "—";
 const brLong = s => s ? `${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(0,4)}` : "—";
 const addBusiness = (s,n) => { let d=s, c=0; while(c<n){ d=addDays(d,1); const wd=new Date(parse(d)).getUTCDay(); if(wd!==0&&wd!==6) c++; } return d; };
+/* ---------- recorrência (diária em dias úteis ou semanal em dias escolhidos) ---------- */
+const pascoaDe = y => { const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1; return `${y}-${pad(mes)}-${pad(dia)}`; };
+const ehFeriado = s => { if (["01-01","04-21","05-01","09-07","10-12","11-02","11-15","11-20","12-25"].includes(s.slice(5))) return true; const p = pascoaDe(+s.slice(0,4)); return [-48,-47,-2,60].some(n => addDays(p,n) === s); };
+const DIAS_SEM = [[1,"Seg"],[2,"Ter"],[3,"Qua"],[4,"Qui"],[5,"Sex"],[6,"Sáb"],[7,"Dom"]];
+const diaIso = s => { const w = new Date(parse(s)).getUTCDay(); return w === 0 ? 7 : w; };
+const recDe = d => { if (!d || !d.recorrente) return null; const r = d.recorrencia || {}; return r.tipo === "semanal" && Array.isArray(r.dias) && r.dias.length ? {tipo:"semanal", dias:[...new Set(r.dias.map(Number))].filter(x=>x>=1&&x<=7).sort()} : {tipo:"diaria"}; };
+const ocorreEm = (rec, s) => rec.tipo === "semanal" ? rec.dias.includes(diaIso(s)) : (diaIso(s) <= 5 && !ehFeriado(s));
+const proximaOcorrencia = (rec, aPartir, incluir) => { let d = incluir ? aPartir : addDays(aPartir,1); for (let i=0;i<400;i++){ if (ocorreEm(rec,d) && !(rec.tipo==="semanal" && ehFeriado(d) && rec.dias.length<7)) return d; d = addDays(d,1); } return addDays(aPartir,1); };
+const rotuloRec = d => { const r = recDe(d); if (!r) return "Recorrente"; return r.tipo === "semanal" ? "Semanal: " + DIAS_SEM.filter(([n]) => r.dias.includes(n)).map(x=>x[1]).join(", ") : "Diária (dias úteis)"; };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const code = d => "DEM-" + String(d.codigo||0).padStart(4,"0");
 const pct = (a,b) => b ? Math.round(a*100/b) : null;
@@ -102,11 +111,11 @@ const inRange = (s,[a,b]) => !!s && s >= a && s <= b;
 
 const SB_URL = "https://aegtoypnmttzxofvlrno.supabase.co", SB_KEY = "sb_publishable_vx6vnvaRCTDOmjzD9U-7Mw__nZAj2X3";
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
-const toRow = d => ({codigo:d.codigo||undefined, tipo:d.tipo==="Diária"?"Diária":"Solicitada", recorrente:!!d.recorrente, titulo:d.titulo, solicitante:d.solicitante,
+const toRow = d => ({codigo:d.codigo||undefined, tipo:d.tipo==="Diária"?"Diária":"Solicitada", recorrente:!!d.recorrente, recorrencia:d.recorrente?(d.recorrencia||{tipo:"diaria"}):null, titulo:d.titulo, solicitante:d.solicitante,
   solicitante_email:d.solicitanteEmail||null, setor:d.setor||null, prioridade:d.prioridade||"Média", status:d.status, data_entrada:d.dataEntrada, prazo:d.prazo,
   data_conclusao:d.dataConclusao||null, descricao:d.descricao||null, w5:d.w5||{}, historico:d.historico||[], origem:d.origem||null, exemplo:!!d.exemplo,
   responsavel_email:(d.responsavelEmail||"").toLowerCase()||null, comentarios:d.comentarios||[], checklist:d.checklist||[], solicitacao:!!d.solicitacao, anexos:d.anexos||[], aprovador_email:(d.aprovadorEmail||"").toLowerCase()||null});
-const fromRow = r => ({id:r.id, codigo:r.codigo, tipo:r.tipo, recorrente:r.recorrente, titulo:r.titulo, solicitante:r.solicitante, solicitanteEmail:r.solicitante_email||"",
+const fromRow = r => ({id:r.id, codigo:r.codigo, tipo:r.tipo, recorrente:r.recorrente, recorrencia:r.recorrencia||(r.recorrente?{tipo:"diaria"}:null), titulo:r.titulo, solicitante:r.solicitante, solicitanteEmail:r.solicitante_email||"",
   setor:r.setor||"", prioridade:r.prioridade, status:r.status, dataEntrada:r.data_entrada, prazo:r.prazo, dataConclusao:r.data_conclusao||"", descricao:r.descricao||"",
   w5:r.w5||{}, historico:r.historico||[], origem:r.origem||null, exemplo:r.exemplo, criadoEm:r.criado_em, atualizadoEm:r.atualizado_em,
   criadoPor:(r.criado_por||"").toLowerCase(), responsavelEmail:(r.responsavel_email||r.criado_por||"").toLowerCase(), comentarios:r.comentarios||[], checklist:r.checklist||[], solicitacao:!!r.solicitacao, anexos:r.anexos||[], aprovadorEmail:(r.aprovador_email||"").toLowerCase()});
@@ -294,7 +303,7 @@ function rowHtml(d){
   const last = (d.historico||[]).slice(-1)[0];
   return `<article class="row ${p.row}${d.id===destaqueId?" novo":""}${respDe(d)===eu.email?" minha":""}" data-id="${d.id}">
       <div class="main">
-        <div class="title">${prioTag(d)}<span class="tipo tipo-${tipoDe(d)}">${tipoDe(d)==="Diária"?(d.recorrente?"Diária ↻":"Diária"):"Solicitada"}</span><span class="mono muted" style="font-size:12px;font-weight:500">${code(d)}</span> ${esc(d.titulo)}${d.exemplo?'<span class="tag-ex">exemplo</span>':""}</div>
+        <div class="title">${prioTag(d)}<span class="tipo tipo-${tipoDe(d)}">${tipoDe(d)==="Diária"?(d.recorrente?`Recorrente ↻ ${esc(rotuloRec(d).replace("Diária (dias úteis)","diária").replace("Semanal: ",""))}`:"Recorrente"):"Solicitada"}</span><span class="mono muted" style="font-size:12px;font-weight:500">${code(d)}</span> ${esc(d.titulo)}${d.exemplo?'<span class="tag-ex">exemplo</span>':""}</div>
         <div class="meta">
           <span class="resp-chip" title="Responsável">${avatar(respDe(d))}<b>${esc(respDe(d)===eu.email?"Você":nomeDe(respDe(d)))}</b></span>
           ${d.criadoPor && d.criadoPor!==respDe(d) ? `<span>${d.solicitacao?"Solicitada":"Atribuída"} por <b>${esc(d.criadoPor===eu.email?"você":nomeDe(d.criadoPor))}</b></span>` : ""}
@@ -332,7 +341,7 @@ function renderLista(){
   arr.sort(ordenar);
   const el = document.getElementById("lista");
   if (!demandas.length && mode === "loading"){ el.innerHTML = `<div class="empty"><span class="spin"></span> Carregando demandas…</div>`; return; }
-  if (!arr.length){ el.innerHTML = `<div class="empty">${demandas.length ? "Nenhuma demanda com esses filtros." : "Nenhuma demanda cadastrada ainda. Use <b>+ Demanda solicitada</b> ou <b>+ Tarefa diária</b> para registrar a primeira."}</div>`; return; }
+  if (!arr.length){ el.innerHTML = `<div class="empty">${demandas.length ? "Nenhuma demanda com esses filtros." : "Nenhuma demanda cadastrada ainda. Use <b>+ Demanda solicitada</b> ou <b>+ Demanda recorrente</b> para registrar a primeira."}</div>`; return; }
   let html = "", grupo = null;
   for (const d of arr){
     if (ordem === "prioridade" && aberta(d) && st !== "agendadas"){
@@ -378,7 +387,7 @@ function pontosAuto(){
     const share = pct(qtd,total);
     const abNome = vis().filter(d=>aberta(d)&&d.solicitante===nome).length;
     pts.push({titulo:"Carga: concentração por solicitante",
-      o_que: total ? `${nome} originou ${qtd} de ${total} demandas solicitadas (${share}%) no período${s.rec.length>total?`; além disso, ${s.rec.length-total} tarefa(s) diária(s) entraram na sua rotina`:""}.` : "Nenhuma demanda solicitada recebida no período.",
+      o_que: total ? `${nome} originou ${qtd} de ${total} demandas solicitadas (${share}%) no período${s.rec.length>total?`; além disso, ${s.rec.length-total} demanda(s) recorrente(s) entraram na sua rotina`:""}.` : "Nenhuma demanda solicitada recebida no período.",
       por_que: share>=40 ? "Concentração alta em um único solicitante cria gargalo e risco de atrasar os demais." : "Distribuição equilibrada; vale monitorar se surgir um novo pico.",
       onde: tc.map(([k,v])=>`${k}: ${v}`).join(" · ") || "—",
       quando: `Revisar na próxima reunião semanal (até ${brLong(addBusiness(t,5))}).`,
@@ -439,19 +448,23 @@ function formModal(d, tipoNovo){
   const novo = !d;
   const t = hoje();
   const diaria0 = tipoNovo === "Diária";
-  d = d ? structuredClone(d) : {tipo: diaria0?"Diária":"Solicitada", recorrente:false, titulo:"",solicitante: diaria0?"Tarefa diária":"",setor:"",prioridade:"Média",dataEntrada:t,prazo: diaria0?t:addBusiness(t,3),status:"A fazer",dataConclusao:"",descricao:"",w5:{quem:eu.nome},historico:[]};
+  d = d ? structuredClone(d) : {tipo: diaria0?"Diária":"Solicitada", recorrente:diaria0, recorrencia:diaria0?{tipo:"diaria"}:null, titulo:"",solicitante: diaria0?"Demanda recorrente":"",setor:"",prioridade:"Média",dataEntrada:t,prazo: diaria0?t:addBusiness(t,3),status:"A fazer",dataConclusao:"",descricao:"",w5:{quem:eu.nome},historico:[]};
   d.tipo = tipoDe(d);
   d.w5 = d.w5 || {};
   const nomes = [...new Set(demandas.map(x=>x.solicitante).filter(Boolean))];
   const opt = (arr,v) => arr.map(a=>`<option ${a===v?"selected":""}>${a}</option>`).join("");
   const p = !novo ? prazoInfo(d) : null;
   openModal(`
-    <header><div><span class="label">${novo?(d.tipo==="Diária"?"Nova tarefa diária":"Nova demanda solicitada"):code(d)}</span><h2>${novo?(d.tipo==="Diária"?"Registrar tarefa diária":"Registrar demanda"):esc(d.titulo)}</h2></div>
+    <header><div><span class="label">${novo?(d.tipo==="Diária"?"Nova demanda recorrente":"Nova demanda solicitada"):code(d)}</span><h2>${novo?(d.tipo==="Diária"?"Registrar demanda recorrente":"Registrar demanda"):esc(d.titulo)}</h2></div>
       <div style="display:flex;gap:8px;align-items:center">${p?`<span class="pill ${p.pill}">${p.label}</span>`:""}<button class="x" data-close aria-label="Fechar">×</button></div></header>
     <form class="body" id="fm" novalidate>
       <div class="form">
-        <div class="field"><label for="m-tipo">Tipo</label><select id="m-tipo"><option value="Solicitada" ${d.tipo==="Solicitada"?"selected":""}>Demanda solicitada (alguém pediu)</option><option value="Diária" ${d.tipo==="Diária"?"selected":""}>Tarefa diária (minha rotina)</option></select></div>
-        <div class="field" id="m-rec-wrap"><label>&nbsp;</label><label class="chk" style="font-size:13px;color:var(--ink);font-weight:500;padding-top:8px"><input type="checkbox" id="m-rec" ${d.recorrente?"checked":""}> Repetir todo dia útil</label></div>
+        <div class="field"><label for="m-tipo">Tipo</label><select id="m-tipo"><option value="Solicitada" ${d.tipo==="Solicitada"?"selected":""}>Demanda solicitada (alguém pediu)</option><option value="Diária" ${d.tipo==="Diária"?"selected":""}>Demanda recorrente (se repete)</option></select></div>
+        <div class="field" id="m-rec-wrap"><label for="m-freq">Frequência</label><select id="m-freq">
+          <option value="diaria" ${(recDe(d)||{}).tipo!=="semanal"&&(d.recorrente||novo)?"selected":""}>Diária (dias úteis)</option>
+          <option value="semanal" ${(recDe(d)||{}).tipo==="semanal"?"selected":""}>Semanal (escolher os dias)</option>
+          ${!novo&&!d.recorrente?`<option value="nao" selected>Não repete</option>`:""}</select><input type="checkbox" id="m-rec" hidden ${d.recorrente?"checked":""}></div>
+        <div class="field full" id="m-dias-wrap"><label>Dias da semana</label><div class="dias-sem" role="group" aria-label="Dias em que a demanda ocorre">${DIAS_SEM.map(([n,t]) => `<label class="dia-sem"><input type="checkbox" value="${n}" ${((recDe(d)||{}).dias||[diaIso(d.dataEntrada||hoje())>5?1:diaIso(d.dataEntrada||hoje())]).includes(n)?"checked":""}><span>${t}</span></label>`).join("")}</div><span class="muted" style="font-size:12px" id="m-dias-nota"></span></div>
         <div class="field full"><label for="m-titulo">Demanda *</label><input id="m-titulo" required value="${esc(d.titulo)}" placeholder="Ex.: Plano de roteirização da operação Sul"></div>
         <div class="field"><label for="m-solic" id="m-solic-lbl">Quem pediu *</label><input id="m-solic" list="m-solic-list" required value="${esc(d.solicitante)}" placeholder="Nome do solicitante"><datalist id="m-solic-list">${nomes.map(n=>`<option value="${esc(n)}">`).join("")}</datalist></div>
         <div class="field"><label for="m-setor">Área / setor</label><input id="m-setor" value="${esc(d.setor||"")}" placeholder="Ex.: Operações, Comercial"></div>
@@ -490,25 +503,42 @@ function formModal(d, tipoNovo){
   if (!novo && !podeGerir(d)) root.querySelectorAll("#fm input, #fm select, #fm textarea").forEach(x => x.disabled = true);
   const si = document.getElementById("m-solic"), em = document.getElementById("m-email");
   const mtipo = document.getElementById("m-tipo");
+  const mfreq = document.getElementById("m-freq"), mrec = document.getElementById("m-rec");
+  const diasMarcados = () => [...document.querySelectorAll("#m-dias-wrap input:checked")].map(x => +x.value);
+  const recForm = () => mtipo.value !== "Diária" || mfreq.value === "nao" ? null : mfreq.value === "semanal" ? {tipo:"semanal", dias:diasMarcados()} : {tipo:"diaria"};
+  function syncFreq(){
+    const r = recForm(); mrec.checked = !!r;
+    document.getElementById("m-dias-wrap").hidden = !(r && r.tipo === "semanal");
+    const nota = document.getElementById("m-dias-nota");
+    if (novo && r && (r.tipo === "diaria" || r.dias.length)){
+      const prim = proximaOcorrencia(r, hoje(), true);
+      const me = document.getElementById("m-entrada"), mp = document.getElementById("m-prazo");
+      if (me && mp && !mp.disabled){ me.value = prim; mp.value = prim; }
+      if (nota) nota.textContent = r.tipo === "semanal" ? `Primeira ocorrência: ${brLong(prim)}. Ao concluir, a próxima é criada no próximo dia marcado.` : "";
+    } else if (nota) nota.textContent = r && r.tipo === "semanal" && !r.dias.length ? "Marque pelo menos um dia." : "";
+  }
+  mfreq.addEventListener("change", syncFreq);
+  document.querySelectorAll("#m-dias-wrap input").forEach(x => x.addEventListener("change", syncFreq));
   const syncTipo = () => {
     const di = mtipo.value === "Diária";
     document.getElementById("m-rec-wrap").style.visibility = di ? "visible" : "hidden";
+    syncFreq();
     document.getElementById("m-solic-lbl").textContent = di ? "Quem pediu (opcional)" : "Quem pediu *";
     em.closest(".field").hidden = di;
-    if (di && !si.value) si.value = "Tarefa diária";
-    if (!di && si.value === "Tarefa diária") si.value = "";
+    if (di && (!si.value || si.value === "Tarefa diária")) si.value = "Demanda recorrente";
+    if (!di && (si.value === "Tarefa diária" || si.value === "Demanda recorrente")) si.value = "";
   };
   mtipo.addEventListener("change", syncTipo); syncTipo();
   let regraNova = null;
   if (novo){
     const mr = document.getElementById("m-resp"), mp = document.getElementById("m-prazo"), nota = document.getElementById("m-prazo-nota"), rec = document.getElementById("m-rec");
     const syncRegra = async () => {
-      const r = (rec.checked && mtipo.value === "Diária") ? {modo:"proprio"} : await regraPrazo(mr.value);
+      const r = (recForm()) ? {modo:"proprio"} : await regraPrazo(mr.value);
       regraNova = r; const auto = r.modo !== "proprio";
       mp.disabled = auto; if (auto && r.prazo) mp.value = r.prazo; if (auto) document.getElementById("m-entrada").value = hoje();
       nota.textContent = textoRegra(r);
     };
-    mr.addEventListener("change", syncRegra); rec.addEventListener("change", syncRegra); mtipo.addEventListener("change", syncRegra); syncRegra();
+    mr.addEventListener("change", syncRegra); mfreq.addEventListener("change", syncRegra); mtipo.addEventListener("change", syncRegra); syncRegra();
   } else if (prazoTravado(d)) document.getElementById("m-prazo-nota").textContent = "Prazo automático: só o gestor da área muda.";
   si.addEventListener("change", () => { if (!em.value){ const e = emailDe(si.value.trim()); if (e) em.value = e; } });
   const st = document.getElementById("m-status"), cc = document.getElementById("m-conc");
@@ -521,7 +551,9 @@ function formModal(d, tipoNovo){
     const v = id => document.getElementById(id).value.trim();
     const err = document.getElementById("m-err");
     const tp = v("m-tipo");
-    const nd = {...d, tipo:tp, recorrente: tp==="Diária" && document.getElementById("m-rec").checked, titulo:v("m-titulo"), solicitante: v("m-solic") || (tp==="Diária" ? "Tarefa diária" : ""), setor:v("m-setor"), solicitanteEmail:v("m-email"), dataEntrada:v("m-entrada"), prazo:v("m-prazo"),
+    const recN = recForm();
+    if (recN && recN.tipo === "semanal" && !recN.dias.length){ err.textContent = "Marque pelo menos um dia da semana."; err.hidden = false; return; }
+    const nd = {...d, tipo:tp, recorrente: !!recN, recorrencia: recN, titulo:v("m-titulo"), solicitante: v("m-solic") || (tp==="Diária" ? "Demanda recorrente" : ""), setor:v("m-setor"), solicitanteEmail:v("m-email"), dataEntrada:v("m-entrada"), prazo:v("m-prazo"),
       responsavelEmail:v("m-resp")||eu.email, prioridade:v("m-prio"), status:v("m-status"), dataConclusao: v("m-status")==="Concluída" ? (v("m-conc")||hoje()) : "", descricao:v("m-desc"),
       w5:{o_que:v("w-oque"), por_que:v("w-porque"), onde:v("w-onde"), quem:v("w-quem"), quanto:v("w-quanto"), como:v("w-como")}};
     const faltam = [["Demanda",nd.titulo],["Quem pediu",nd.solicitante],["Data de entrada",nd.dataEntrada],["Prazo",nd.prazo]].filter(x=>!x[1]).map(x=>x[0]);
@@ -600,11 +632,11 @@ function concluirModal(d){
       if (novos.length){ nd.anexos = [...(d.anexos||[]), ...novos]; h[h.length-1] = {...h[h.length-1], texto: h[h.length-1].texto + textoAnexos(novos)}; }
       await salvar(nd); closeModal(); toast(atraso>0?`Entregue com ${atraso}d de atraso`:"Entregue no prazo");
       if (tipoDe(d) === "Diária" && d.recorrente){
-        const prox = addBusiness(dt > hoje() ? dt : hoje(), 1);
+        const prox = proximaOcorrencia(recDe(d), dt > hoje() ? dt : hoje(), false);
         const {id, dataConclusao, historico, criadoEm, atualizadoEm, ...resto} = d;
         const {codigo: _c, ...resto2} = resto;
         await salvar({...resto2, status:"A fazer", dataConclusao:"", dataEntrada:prox, prazo:prox, comentarios:[], anexos:[], checklist:(d.checklist||[]).map(c=>({...c, feito:false})),
-          origem: d.id, historico:[{data:hoje(), texto:`Gerada automaticamente a partir de ${code(d)} (tarefa recorrente).`}]});
+          origem: d.id, historico:[{data:hoje(), texto:`Gerada automaticamente a partir de ${code(d)} (demanda recorrente · ${rotuloRec(d)}).`}]});
         toast(`Próxima ocorrência agendada: aparece em ${br(prox)}`);
       } else if (aprov && respDe(d) !== eu.email) teamsModal({...nd, notaEntrega:n}, "aprovada");
       else if (tipoDe(d) === "Solicitada") teamsModal({...nd, notaEntrega:n}, "entrega");
@@ -752,7 +784,7 @@ document.getElementById("btn-csv").onclick = async () => {
   const q = v => `"${String(v??"").replace(/"/g,'""')}"`;
   const rows = demandas.slice().sort(ordenar).map(d => {
     const p = prazoInfo(d);
-    return [code(d),tipoDe(d)==="Diária"?"Tarefa diária":"Demanda solicitada",d.titulo,d.solicitante,d.setor,d.prioridade,d.status,brLong(d.dataEntrada),brLong(d.prazo),d.dataConclusao?brLong(d.dataConclusao):"",p.label,p.atraso,
+    return [code(d),tipoDe(d)==="Diária"?(d.recorrente?`Demanda recorrente (${rotuloRec(d)})`:"Demanda recorrente"):"Demanda solicitada",d.titulo,d.solicitante,d.setor,d.prioridade,d.status,brLong(d.dataEntrada),brLong(d.prazo),d.dataConclusao?brLong(d.dataConclusao):"",p.label,p.atraso,
       d.dataConclusao?diff(d.dataEntrada,d.dataConclusao):"",(d.historico||[]).slice(-1)[0]?.texto||""].map(q).join(";");
   });
   try { await downloads.save({filename:`demandas_${hoje()}.csv`, data:"﻿"+[head.map(q).join(";"),...rows].join("\r\n")}); }
@@ -1039,7 +1071,7 @@ const ck=d.checklist||[]
 const feitos=ck.filter((c=>c.feito)).length
 const posso=podeGerir(d)||respDe(d)===eu.email
 const dataHoraC=s=>s?new Date(s).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):""
-openModal(`<header><div style="min-width:0"><span class="label">${code(d)} · ${tipoDe(d)==="Diária"?"Tarefa diária":"Demanda solicitada"}</span><h2 style="overflow-wrap:anywhere">${prioTag(d)}${esc(d.titulo)}</h2></div>\n      <div style="display:flex;gap:8px;align-items:center"><span class="st st-${esc(d.status.replace(/\s/g,"-"))}">${esc(d.status)}</span><span class="pill ${p.pill}">${p.label}</span><button class="x" data-close aria-label="Fechar">×</button></div></header>\n    <div class="body det">\n      <div class="det-main">\n        <section><h4>Descrição</h4><p class="det-desc">${d.descricao?esc(d.descricao):'<span class="muted">Sem descrição.</span>'}</p></section>\n        <section><h4>Checklist ${ck.length?`<span class="muted">${feitos}/${ck.length}</span>`:""}</h4>\n          ${ck.length?`<div class="ck-bar"><i style="width:${Math.round(feitos*100/ck.length)}%"></i></div>`:""}\n          <ul class="ck">${ck.map(((c,i)=>`<li><label class="chk"><input type="checkbox" data-ck="${i}" ${c.feito?"checked":""} ${posso&&aberta(d)?"":"disabled"}> <span class="${c.feito?"feito":""}">${esc(c.texto)}</span></label>${podeGerir(d)&&aberta(d)?`<button class="x" data-ckdel="${i}" aria-label="Remover item" type="button">×</button>`:""}</li>`)).join("")}</ul>\n          ${posso&&aberta(d)?`<form id="ck-f" class="inline-add"><input id="ck-txt" placeholder="Adicionar item (ex.: validar com a operação)"><button class="btn small" type="submit">Adicionar</button></form>`:""}\n        </section>\n        <section><h4>Comentários</h4>\n          <ul class="coment">${(d.comentarios||[]).map((c=>`<li>${avatar(c.email)}<div><div class="c-h"><b>${esc(c.nome||nomeDe(c.email))}</b> <span class="muted">${dataHoraC(c.em)}</span></div><div class="c-t">${esc(c.texto)}</div></div></li>`)).join("")||'<li class="muted">Nenhum comentário ainda.</li>'}</ul>\n          ${posso?`<form id="cm-f" class="inline-add vert"><textarea id="cm-txt" placeholder="Escreva um comentário para ${esc(respDe(d)===eu.email?nomeDe(d.criadoPor):nomeDe(respDe(d)))}"></textarea><div><button class="btn small primary" type="submit">Comentar</button></div></form>`:""}\n        </section>\n        <section><h4>Anexos ${(d.anexos||[]).length?`<span class="muted">${d.anexos.length}</span>`:""}</h4>${listaAnexosHtml(d)}${posso?`<form id="ax-f" class="inline-add anx-campo"><input type="file" id="ax-in" multiple accept="${ANEXO_ACEITA}" aria-label="Escolher arquivos para anexar"><button class="btn small" type="submit">Anexar</button></form><span class="muted" style="font-size:12px">Excel, Word, PowerPoint, PDF, PNG ou JPEG · até 25 MB cada</span>`:""}</section>\n        <section><h4>Histórico</h4><ul class="hist">${(d.historico||[]).slice().reverse().map((h=>`<li><span class="d">${br(h.data)}</span><span>${esc(h.texto)}</span></li>`)).join("")||'<li class="muted">Sem registros.</li>'}</ul></section>\n      </div>\n      <aside class="det-side">\n        <dl>\n          <dt>Responsável</dt><dd class="pessoa">${avatar(respDe(d))}${esc(nomeDe(respDe(d)))}</dd>\n          <dt>${d.solicitacao?"Solicitada por":"Criada por"}</dt><dd class="pessoa">${avatar(d.criadoPor||eu.email)}${esc(nomeDe(d.criadoPor||eu.email))}</dd>\n          ${d.aprovadorEmail?`<dt>Aprovador</dt><dd class="pessoa">${avatar(d.aprovadorEmail)}${esc(nomeDe(d.aprovadorEmail))}</dd>`:""}\n          <dt>Solicitante</dt><dd>${esc(d.solicitante)}${d.setor?` · ${esc(d.setor)}`:""}</dd>\n          <dt>Entrada</dt><dd>${brLong(d.dataEntrada)}</dd>\n          <dt>Prazo</dt><dd>${brLong(d.prazo)}</dd>\n          <dt>Conclusão</dt><dd>${brLong(d.dataConclusao)}</dd>\n        </dl>\n        <div class="det-btns">${botoesAcao(d)}</div>\n        <div class="det-btns">\n          <button class="btn small" id="dt-link" type="button">Copiar link</button>\n          ${respDe(d)!==eu.email?`<button class="btn small" id="dt-teams" type="button">Chamar no Teams</button>`:d.criadoPor&&d.criadoPor!==eu.email?`<button class="btn small" id="dt-teams" type="button">Chamar no Teams</button>`:""}\n          ${podeGerir(d)?`<button class="btn small" id="dt-edit" type="button">Editar</button>`:""}\n        </div>\n      </aside>\n    </div>`)
+openModal(`<header><div style="min-width:0"><span class="label">${code(d)} · ${tipoDe(d)==="Diária"?(d.recorrente?`Demanda recorrente · ${esc(rotuloRec(d))}`:"Demanda recorrente"):"Demanda solicitada"}</span><h2 style="overflow-wrap:anywhere">${prioTag(d)}${esc(d.titulo)}</h2></div>\n      <div style="display:flex;gap:8px;align-items:center"><span class="st st-${esc(d.status.replace(/\s/g,"-"))}">${esc(d.status)}</span><span class="pill ${p.pill}">${p.label}</span><button class="x" data-close aria-label="Fechar">×</button></div></header>\n    <div class="body det">\n      <div class="det-main">\n        <section><h4>Descrição</h4><p class="det-desc">${d.descricao?esc(d.descricao):'<span class="muted">Sem descrição.</span>'}</p></section>\n        <section><h4>Checklist ${ck.length?`<span class="muted">${feitos}/${ck.length}</span>`:""}</h4>\n          ${ck.length?`<div class="ck-bar"><i style="width:${Math.round(feitos*100/ck.length)}%"></i></div>`:""}\n          <ul class="ck">${ck.map(((c,i)=>`<li><label class="chk"><input type="checkbox" data-ck="${i}" ${c.feito?"checked":""} ${posso&&aberta(d)?"":"disabled"}> <span class="${c.feito?"feito":""}">${esc(c.texto)}</span></label>${podeGerir(d)&&aberta(d)?`<button class="x" data-ckdel="${i}" aria-label="Remover item" type="button">×</button>`:""}</li>`)).join("")}</ul>\n          ${posso&&aberta(d)?`<form id="ck-f" class="inline-add"><input id="ck-txt" placeholder="Adicionar item (ex.: validar com a operação)"><button class="btn small" type="submit">Adicionar</button></form>`:""}\n        </section>\n        <section><h4>Comentários</h4>\n          <ul class="coment">${(d.comentarios||[]).map((c=>`<li>${avatar(c.email)}<div><div class="c-h"><b>${esc(c.nome||nomeDe(c.email))}</b> <span class="muted">${dataHoraC(c.em)}</span></div><div class="c-t">${esc(c.texto)}</div></div></li>`)).join("")||'<li class="muted">Nenhum comentário ainda.</li>'}</ul>\n          ${posso?`<form id="cm-f" class="inline-add vert"><textarea id="cm-txt" placeholder="Escreva um comentário para ${esc(respDe(d)===eu.email?nomeDe(d.criadoPor):nomeDe(respDe(d)))}"></textarea><div><button class="btn small primary" type="submit">Comentar</button></div></form>`:""}\n        </section>\n        <section><h4>Anexos ${(d.anexos||[]).length?`<span class="muted">${d.anexos.length}</span>`:""}</h4>${listaAnexosHtml(d)}${posso?`<form id="ax-f" class="inline-add anx-campo"><input type="file" id="ax-in" multiple accept="${ANEXO_ACEITA}" aria-label="Escolher arquivos para anexar"><button class="btn small" type="submit">Anexar</button></form><span class="muted" style="font-size:12px">Excel, Word, PowerPoint, PDF, PNG ou JPEG · até 25 MB cada</span>`:""}</section>\n        <section><h4>Histórico</h4><ul class="hist">${(d.historico||[]).slice().reverse().map((h=>`<li><span class="d">${br(h.data)}</span><span>${esc(h.texto)}</span></li>`)).join("")||'<li class="muted">Sem registros.</li>'}</ul></section>\n      </div>\n      <aside class="det-side">\n        <dl>\n          <dt>Responsável</dt><dd class="pessoa">${avatar(respDe(d))}${esc(nomeDe(respDe(d)))}</dd>\n          <dt>${d.solicitacao?"Solicitada por":"Criada por"}</dt><dd class="pessoa">${avatar(d.criadoPor||eu.email)}${esc(nomeDe(d.criadoPor||eu.email))}</dd>\n          ${d.aprovadorEmail?`<dt>Aprovador</dt><dd class="pessoa">${avatar(d.aprovadorEmail)}${esc(nomeDe(d.aprovadorEmail))}</dd>`:""}\n          <dt>Solicitante</dt><dd>${esc(d.solicitante)}${d.setor?` · ${esc(d.setor)}`:""}</dd>\n          <dt>Entrada</dt><dd>${brLong(d.dataEntrada)}</dd>\n          <dt>Prazo</dt><dd>${brLong(d.prazo)}</dd>\n          <dt>Conclusão</dt><dd>${brLong(d.dataConclusao)}</dd>\n        </dl>\n        <div class="det-btns">${botoesAcao(d)}</div>\n        <div class="det-btns">\n          <button class="btn small" id="dt-link" type="button">Copiar link</button>\n          ${respDe(d)!==eu.email?`<button class="btn small" id="dt-teams" type="button">Chamar no Teams</button>`:d.criadoPor&&d.criadoPor!==eu.email?`<button class="btn small" id="dt-teams" type="button">Chamar no Teams</button>`:""}\n          ${podeGerir(d)?`<button class="btn small" id="dt-edit" type="button">Editar</button>`:""}\n        </div>\n      </aside>\n    </div>`)
 const re=()=>{const nd=demandas.find((x=>x.id===d.id))
 if(nd)detalheModal(nd)
 else closeModal()}
@@ -1569,4 +1601,15 @@ window.addEventListener("focus", () => { if (iniciado && tab !== "admin" && !roo
   document.head.appendChild(st);
 })();
 
+(() => {
+  const st = document.createElement("style");
+  st.textContent = `.dias-sem{display:flex;flex-wrap:wrap;gap:6px}
+.dia-sem{position:relative;cursor:pointer}
+.dia-sem input{position:absolute;opacity:0;pointer-events:none}
+.dia-sem span{display:inline-block;min-width:44px;text-align:center;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:13px;font-weight:600;color:var(--muted)}
+.dia-sem input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
+.dia-sem input:focus-visible+span{outline:2px solid var(--navy);outline-offset:2px}
+#m-dias-wrap[hidden]{display:none!important}`;
+  document.head.appendChild(st);
+})();
 ;(()=>{const f=document.createElement("script");f.src="/foco.js?v=1";document.body.appendChild(f)})();
